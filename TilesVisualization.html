@@ -1,0 +1,315 @@
+<!DOCTYPE html>
+<html lang="id">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Penghitung & Visualisator Susunan Keramik</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+
+    <!--Tailwind CSS-->
+    <style>
+        body {
+            font-family: 'Inter', sans-serif;
+            background: linear-gradient(135deg, #a7e2e7 0%, #76d0d9 100%);
+            min-height: 100vh;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            padding: 20px;
+        }
+
+        .glass-card {
+            background: rgba(255, 255, 255, 0.15);
+            backdrop-filter: blur(10px);
+            -webkit-backdrop-filter: blur(10px);
+            border-radius: 20px;
+            border: 1px solid rgba(255, 255, 255, 0.3);
+            box-shadow: 0 8px 32px 0 rgba(0, 0, 0, 0.37);
+            transition: all 0.3s ease;
+        }
+
+        #visualization-container {
+            min-height: 150px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            position: relative;
+            overflow: hidden;
+        }
+
+        .arrangement-grid {
+            display: grid;
+            grid-auto-flow: column;
+            width: 100%;
+            height: 100px;
+            gap: 4px;
+            justify-content: center;
+            align-items: center;
+            padding: 8px;
+            transition: opacity 0.5s ease-in-out;
+        }
+
+        .tile {
+            height: 100%;
+            border-radius: 6px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            color: #1f2937;
+            font-weight: 600;
+            opacity: 0;
+            transform: translateY(10px);
+            transition: opacity 0.5s ease-out, transform 0.5s ease-out, box-shadow 0.3s;
+            box-shadow: 0 4px 6px rgba(0, 0, 0, 0.1);
+        }
+
+        .tile.faded-in {
+            opacity: 1;
+            transform: translateY(0);
+        }
+
+        .tile-color-1x1 {
+            background-color: #fca5a5;
+        }
+
+        .tile-color-1x2 {
+            background-color: #fcd34d;
+        }
+
+        @media (min-width: 640px) {
+            .glass-card {
+                max-width: 600px;
+            }
+        }
+    </style>
+
+    <!--Html-->
+</head>
+
+<body class="selection:bg-cyan-200 selection:text-gray-800">
+    <div class="glass-card w-full p-6 sm:p-10 text-gray-800">
+        <h1 class="text-3xl font-extrabold text-center mb-6 drop-shadow-lg text-white">Visualisasi Susunan Keramik</h1>
+        <p class="text-center mb-8 text-sm text-gray-100">Menghitung dan memvisualisasikan susunan ubin 1x1 dan 1x2 pada
+            area 1xN (menggunakan deret Fibonacci).</p>
+
+        <!--Input-->
+        <div class="space-y-4 mb-8">
+            <label for="n-input" class="block text-sm font-medium text-white">Panjang Area (N)</label>
+            <input type="number" id="n-input" value="4" min="1" max="8"
+                class="w-full p-3 rounded-xl bg-white/30 border border-white/50 focus:outline-none focus:ring-2 focus:ring-white/80 placeholder-gray-700 transition duration-300"
+                placeholder="Masukkan N (misal: 4)">
+            <button id="calculate-btn"
+                class="w-full bg-cyan-600 hover:bg-cyan-700 text-white font-bold py-3 rounded-xl shadow-xl transition duration-300 transform hover:scale-[1.01] focus:outline-none focus:ring-4 focus:ring-cyan-500/50">
+                Hitung & Tampilkan Susunan
+            </button>
+        </div>
+
+        <!--Output-->
+        <div id="results-output"
+            class="mb-6 p-4 rounded-xl bg-white/20 border border-white/40 text-sm font-semibold text-white transition duration-500">
+            Masukkan N dan tekan tombol untuk memulai.
+        </div>
+
+        <div class="bg-white/10 p-4 rounded-xl shadow-inner border border-white/30">
+            <h2 class="text-xl font-semibold mb-4 text-white text-center">Susunan Visual</h2>
+            <div id="visualization-container" class="relative">
+                <div id="current-arrangement" class="arrangement-grid absolute inset-0 opacity-0"></div>
+                <div id="loading-indicator" class="hidden text-white font-medium">Memproses kombinasi...</div>
+                <div id="empty-message" class="text-white/60 text-center text-sm">Tekan "Hitung & Tampilkan Susunan"
+                    untuk melihat visualisasi.</div>
+            </div>
+
+            <!--Slideshow-->
+            <div id="slideshow-controls"
+                class="flex justify-between items-center mt-4 pt-4 border-t border-white/30 hidden">
+                <button id="prev-btn" disabled
+                    class="bg-cyan-500/80 hover:bg-cyan-500 text-white font-semibold py-2 px-4 rounded-full transition duration-300 disabled:opacity-50 disabled:cursor-not-allowed">
+                    &larr; Sebelumnya
+                </button>
+                <div id="counter-display" class="text-white text-sm font-medium">
+                    Susunan ke- 0 dari 0
+                </div>
+                <button id="next-btn" disabled
+                    class="bg-cyan-500/80 hover:bg-cyan-500 text-white font-semibold py-2 px-4 rounded-full transition duration-300 disabled:opacity-50 disabled:cursor-not-allowed">
+                    Berikutnya &rarr;
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <!--Javascript-->
+    <script>
+        const N_INPUT = document.getElementById('n-input');
+        const CALCULATE_BTN = document.getElementById('calculate-btn');
+        const RESULTS_OUTPUT = document.getElementById('results-output');
+        const VISUALIZATION_CONTAINER = document.getElementById('visualization-container');
+        const CURRENT_ARRANGEMENT_DIV = document.getElementById('current-arrangement');
+        const COUNTER_DISPLAY = document.getElementById('counter-display');
+        const PREV_BTN = document.getElementById('prev-btn');
+        const NEXT_BTN = document.getElementById('next-btn');
+        const SLIDESHOW_CONTROLS = document.getElementById('slideshow-controls');
+        const LOADING_INDICATOR = document.getElementById('loading-indicator');
+        const EMPTY_MESSAGE = document.getElementById('empty-message');
+
+        let arrangements = [];
+        let currentIndex = 0;
+        const MAX_N_VISUAL = 12;
+
+        // Fibonacci 
+        function fibonacci(n) {
+            if (n <= 0) return 0;
+            if (n === 1) return 1;
+            if (n === 2) return 2;
+
+            let a = 1, b = 2;
+            for (let i = 3; i <= n; i++) {
+                [a, b] = [b, a + b];
+            }
+            return b;
+        }
+
+        function getCombinations(remaining, current, list) {
+            if (remaining === 0) {
+                list.push([...current]);
+                return;
+            }
+            if (remaining < 0) return;
+
+            getCombinations(remaining - 1, [...current, "V"], list);
+            getCombinations(remaining - 2, [...current, "H"], list);
+        }
+
+        function renderVHArrangement(arr, total) {
+            CURRENT_ARRANGEMENT_DIV.innerHTML = '';
+            CURRENT_ARRANGEMENT_DIV.className = 'arrangement-grid absolute inset-0 opacity-0';
+            COUNTER_DISPLAY.textContent = `Susunan ke-${currentIndex + 1} dari ${total}`;
+            CURRENT_ARRANGEMENT_DIV.style.gridTemplateColumns =
+                arr.map(t => t === "V" ? "40px" : "80px").join(" ");
+
+            arr.forEach((type, i) => {
+                if (type === "V") {
+                    const tile = document.createElement('div');
+                    tile.className =
+                        "flex flex-col justify-center items-center " +
+                        "bg-red-300 border-2 border-red-500 rounded-lg " +
+                        "h-[100px] w-[40px] shadow-lg tile transition-all duration-500";
+                    tile.textContent = '1X2';
+                    tile.style.transitionDelay = `${i * 80}ms`;
+                    CURRENT_ARRANGEMENT_DIV.appendChild(tile);
+                }
+
+                else if (type === "H") {
+                    const group = document.createElement('div');
+                    group.className = "flex flex-col h-[100px] w-[80px] gap-[4px]";
+
+                    const top = document.createElement('div');
+                    const bottom = document.createElement('div');
+
+                    [top, bottom].forEach(part => {
+                        part.className =
+                            "bg-yellow-300 border-2 border-yellow-600 rounded-md h-[48px] w-full shadow-md tile transition-all duration-500";
+                        part.textContent = "2×1";
+                        part.style.transitionDelay = `${i * 80}ms`;
+                    });
+
+                    group.appendChild(top);
+                    group.appendChild(bottom);
+                    CURRENT_ARRANGEMENT_DIV.appendChild(group);
+                }
+            });
+
+            setTimeout(() => {
+                CURRENT_ARRANGEMENT_DIV.style.opacity = 1;
+                CURRENT_ARRANGEMENT_DIV
+                    .querySelectorAll('.tile')
+                    .forEach(el => el.classList.add('faded-in'));
+            }, 50);
+
+            updateSlideshowControls();
+        }
+
+        function showNextArrangement() {
+            if (currentIndex < arrangements.length - 1) {
+                currentIndex++;
+                renderVHArrangement(arrangements[currentIndex], arrangements.length);
+            }
+        }
+
+        function showPrevArrangement() {
+            if (currentIndex > 0) {
+                currentIndex--;
+                renderVHArrangement(arrangements[currentIndex], arrangements.length);
+            }
+        }
+
+        function updateSlideshowControls() {
+            PREV_BTN.disabled = currentIndex === 0;
+            NEXT_BTN.disabled = currentIndex === arrangements.length - 1;
+        }
+
+        CALCULATE_BTN.addEventListener('click', async () => {
+            const N = parseInt(N_INPUT.value);
+
+            if (isNaN(N) || N < 1) {
+                RESULTS_OUTPUT.textContent =
+                    'Harap masukkan nilai N (Panjang Area) yang valid (minimal 1).';
+                return;
+            }
+
+            // Batas visual
+            if (N > MAX_N_VISUAL) {
+                RESULTS_OUTPUT.classList.remove('text-white');
+                RESULTS_OUTPUT.classList.add('text-red-300', 'font-extrabold');
+                RESULTS_OUTPUT.textContent =
+                    `PERINGATAN: N=${N}. Batas visual adalah N=${MAX_N_VISUAL}. Hanya menampilkan jumlah kombinasi.`;
+
+                const count = fibonacci(N);
+
+                arrangements = [];
+                currentIndex = 0;
+                CURRENT_ARRANGEMENT_DIV.innerHTML = '';
+                SLIDESHOW_CONTROLS.classList.add('hidden');
+                EMPTY_MESSAGE.classList.remove('hidden');
+
+                RESULTS_OUTPUT.textContent =
+                    `Jumlah kombinasi susunan keramik (V/H) untuk N=${N}: ${count} cara.`;
+
+                return;
+            }
+
+            RESULTS_OUTPUT.classList.remove('text-red-300', 'font-extrabold');
+            RESULTS_OUTPUT.classList.add('text-white');
+            LOADING_INDICATOR.classList.remove('hidden');
+            EMPTY_MESSAGE.classList.add('hidden');
+            SLIDESHOW_CONTROLS.classList.add('hidden');
+            RESULTS_OUTPUT.textContent = "Sedang menghitung dan menghasilkan kombinasi...";
+
+            await new Promise(resolve => setTimeout(resolve, 10));
+            const count = fibonacci(N);
+            arrangements = [];
+            currentIndex = 0;
+            getCombinations(N, [], arrangements);
+
+            LOADING_INDICATOR.classList.add('hidden');
+            RESULTS_OUTPUT.textContent =
+                `Jumlah kombinasi susunan keramik (V/H) untuk N=${N}: ${count} cara.`;
+
+            if (arrangements.length > 0) {
+                renderVHArrangement(arrangements[currentIndex], arrangements.length);
+                SLIDESHOW_CONTROLS.classList.remove('hidden');
+            } else {
+                CURRENT_ARRANGEMENT_DIV.innerHTML = '';
+                EMPTY_MESSAGE.classList.remove('hidden');
+            }
+        });
+
+        NEXT_BTN.addEventListener('click', showNextArrangement);
+        PREV_BTN.addEventListener('click', showPrevArrangement);
+        N_INPUT.addEventListener('keypress', (e) => {
+            if (e.key === 'Enter') CALCULATE_BTN.click();
+        });
+    </script>
+</body>
+
+</html>
